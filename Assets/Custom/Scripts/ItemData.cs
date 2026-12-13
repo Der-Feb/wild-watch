@@ -5,10 +5,19 @@ public class ItemData : ScriptableObject
 {
     public string itemName = "Item";
     public Sprite icon;               // used by the inventory UI
-    public GameObject worldPrefab;    // the BIG display model spawned inside a dropped station
 
-    [Tooltip("Ammo is carried and counted, never equipped, and has its own carry limit.")]
-    public bool isAmmo;
+    [Header("In the world (shown by every ItemStation)")]
+    public GameObject worldPrefab;    // the BIG display model; no colliders or scripts needed
+    [Tooltip("Multiplies the display model's own scale when it is shown in a station.")]
+    public float worldScale = 1f;
 
-    public bool CanEquip => !isAmmo;
+    [Header("Role")]
+    [Tooltip("Turn OFF for pure supplies that only feed other items (bullets, arrows).")]
+    public bool equippable = true;
+
+    [Tooltip("What using this item consumes: gun -> Bullet, bow -> Arrow, throwing stone -> the Stone itself. Empty = consumes nothing (melee).")]
+    public ItemData consumes;
+
+    public bool CanEquip => equippable;
+    public bool NeedsSupply => consumes != null;
 }

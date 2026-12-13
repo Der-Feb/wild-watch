@@ -15,3 +15,5 @@ MonoBehaviour:
   itemName: Bullet
   icon: {fileID: 21300000, guid: 9c1d91e72358ae74497a7502ebdf5671, type: 3}
   worldPrefab: {fileID: 6222662454733180437, guid: c7ea10cf5955fd4488bc451038b4caa1, type: 3}
+  equippable: 0
+  consumes: {fileID: 0}

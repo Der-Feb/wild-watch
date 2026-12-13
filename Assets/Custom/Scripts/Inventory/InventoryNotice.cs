@@ -1,35 +1,39 @@
-using System.Collections;
 using TMPro;
 using UnityEngine;
 
-// Put this on an ALWAYS-ACTIVE object on the shared UI canvas (not on the inventory screen,
-// which is hidden during play). Needs a TMP text (assign it) and a CanvasGroup on the same object.
-[RequireComponent(typeof(CanvasGroup))]
+// Put this on an ALWAYS-ACTIVE object on the UI canvas (outside the HUD group, last in the hierarchy).
+// The label is a CHILD that stays inactive until a notice arrives, then switches itself off again.
+// The script must not sit on the label: an inactive object never runs Start, so it would never listen.
 public class InventoryNotice : MonoBehaviour
 {
-    public TMP_Text label;
+    public TMP_Text label;               // the child text; leave it inactive in the scene
     public InventoryManager inventory;   // optional: found automatically if left empty
-    public float holdSeconds = 1.5f;
-    public float fadeSeconds = 0.5f;
+    public float holdSeconds = 5f;
 
-    CanvasGroup group;
-    Coroutine running;
+    [Tooltip("Prints what this script is doing to the Console. Untick once it works.")]
+    public bool debugLog = true;
 
-    void Awake()
-    {
-        group = GetComponent<CanvasGroup>();
-        group.alpha = 0f;
-    }
+    float hideAt;
 
     void Start()
     {
+        if (label != null)
+            label.gameObject.SetActive(false);
+        else
+            Debug.LogWarning("InventoryNotice: Label is not assigned.", this);
+
         if (inventory == null)
             inventory = FindFirstObjectByType<InventoryManager>();
 
         if (inventory != null)
+        {
             inventory.OnNotice += Show;
+            if (debugLog) Debug.Log("InventoryNotice: listening for notices.", this);
+        }
         else
+        {
             Debug.LogWarning("InventoryNotice: no InventoryManager found.", this);
+        }
     }
 
     void OnDestroy()
@@ -38,25 +42,26 @@ public class InventoryNotice : MonoBehaviour
             inventory.OnNotice -= Show;
     }
 
-    void Show(string message)
+    void Update()
     {
-        if (label != null) label.text = message;
-        if (running != null) StopCoroutine(running);
-        running = StartCoroutine(Run());
+        // Unscaled time: the notice must also expire while the game is paused.
+        if (label != null && label.gameObject.activeSelf && Time.unscaledTime >= hideAt)
+            label.gameObject.SetActive(false);
     }
 
-    IEnumerator Run()
+    void Show(string message)
     {
-        group.alpha = 1f;
-        yield return new WaitForSecondsRealtime(holdSeconds);
+        if (label == null) return;
 
-        for (float t = 0f; t < fadeSeconds; t += Time.unscaledDeltaTime)
-        {
-            group.alpha = 1f - t / fadeSeconds;
-            yield return null;
-        }
+        // The same message again (the player is pressing E repeatedly): the label just stays up and
+        // the timer moves back, so it does not restart or flicker. A different message replaces the text.
+        if (label.text != message) label.text = message;
+        if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
 
-        group.alpha = 0f;
-        running = null;
+        hideAt = Time.unscaledTime + holdSeconds;
+
+        if (debugLog)
+            Debug.Log($"InventoryNotice: showing \"{message}\" " +
+                      $"(label active in hierarchy: {label.gameObject.activeInHierarchy}, text alpha: {label.color.a})", this);
     }
 }

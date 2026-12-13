@@ -15,3 +15,5 @@ MonoBehaviour:
   itemName: Pistol
   icon: {fileID: 373094439713400136, guid: 282adea2edb0f254fa2f7d7c2152f0e3, type: 3}
   worldPrefab: {fileID: 2395545245273206517, guid: e02d4539a41302b46bcb9ec60ee3e22d, type: 3}
+  equippable: 1
+  consumes: {fileID: 11400000, guid: a4a91db803d92f942945c12f2e19c2fc, type: 2}

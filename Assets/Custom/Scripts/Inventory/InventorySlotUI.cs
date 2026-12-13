@@ -27,16 +27,16 @@ public class InventorySlotUI : MonoBehaviour
             iconImage.enabled = item.icon != null;
         }
 
-        // Ammo is never "equipped", so it never shows the marker.
+        // Items that cannot be equipped (bullets, arrows) never show the marker.
         if (equippedMarker != null)
-            equippedMarker.SetActive(equipped && !item.isAmmo);
+            equippedMarker.SetActive(equipped && item.CanEquip);
 
         if (button == null) button = GetComponent<Button>();
         if (button != null)
         {
             button.onClick.RemoveAllListeners();
-            // Ammo rows ignore clicks: they can't be made the active item.
-            if (!item.isAmmo)
+            // Rows for items that cannot be equipped ignore clicks.
+            if (item.CanEquip)
                 button.onClick.AddListener(() => onClick?.Invoke(item));
         }
 
