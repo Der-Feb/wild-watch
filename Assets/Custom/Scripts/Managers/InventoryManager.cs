@@ -10,10 +10,13 @@ public class InventoryManager : MonoBehaviour
     [Header("Dropping")]
     public Transform dropPoint;            // the Player (or a child of it); its forward is the drop direction
     public float dropDistance = 2.5f;      // raised automatically if smaller than the new station's trigger + 1
-    public float mergeRange = 25f;         // a station that still has stock for the same item this close takes the unit
+    public float mergeRange = 1000f;       // metres: a station for the same item within this distance takes the unit; 0 = no limit
     public LayerMask groundMask;           // your `ground` layer; Nothing = skip the ground check
     public LayerMask obstacleMask;         // trees, rocks, buildings (NOT the ground); Nothing = skip the check
     public float clearanceRadius = 0.5f;   // how much free space a dropped station needs
+
+    [Tooltip("Logs why each drop spot (front, left, right, behind) was rejected. Untick once dropping works.")]
+    public bool debugDrop = true;
 
     readonly List<ItemData> items = new List<ItemData>();
 
@@ -76,10 +79,16 @@ public class InventoryManager : MonoBehaviour
         ItemStation target = FindStationFor(item);
         if (target != null)
         {
+            float distance = Vector3.Distance(dropPoint.position, target.transform.position);
+
             items.Remove(item);
             target.Restock(1);
-            Debug.Log($"Dropped {item.itemName} into {target.name}");
-            OnNotice?.Invoke($"Added to the {item.itemName} station");
+            Debug.Log($"Dropped {item.itemName} into {target.name} ({distance:F0} m away)");
+
+            // Say how far it went, so a unit does not seem to vanish into a station you cannot see.
+            OnNotice?.Invoke(distance > 10f
+                ? $"Added to the {item.itemName} station ({distance:F0} m away)"
+                : $"Added to the {item.itemName} station");
             OnChanged?.Invoke();
             return;
         }
@@ -110,7 +119,7 @@ public class InventoryManager : MonoBehaviour
     ItemStation FindStationFor(ItemData item)
     {
         ItemStation best = null;
-        float bestSqr = mergeRange * mergeRange;
+        float bestSqr = mergeRange > 0f ? mergeRange * mergeRange : float.MaxValue;
         Vector3 p = dropPoint.position;
 
         foreach (ItemStation s in ItemStation.All)
@@ -132,32 +141,42 @@ public class InventoryManager : MonoBehaviour
     {
         float distance = Mathf.Max(dropDistance, footprint + 1f);   // never inside the new trigger
 
-        Vector3[] directions =
+        (string label, Vector3 dir)[] directions =
         {
-            dropPoint.forward, -dropPoint.right, dropPoint.right, -dropPoint.forward
+            ("front", dropPoint.forward),
+            ("left", -dropPoint.right),
+            ("right", dropPoint.right),
+            ("behind", -dropPoint.forward)
         };
 
-        foreach (Vector3 dir in directions)
+        foreach (var (label, dir) in directions)
         {
             Vector3 candidate = dropPoint.position + dir * distance;
-            if (IsValidSpot(candidate, footprint, out spot))
+            if (IsValidSpot(candidate, footprint, out spot, out string reason))
                 return true;
+
+            if (debugDrop)
+                Debug.Log($"Drop spot '{label}' rejected: {reason}", this);
         }
 
         spot = default;
         return false;
     }
 
-    bool IsValidSpot(Vector3 candidate, float footprint, out Vector3 spot)
+    bool IsValidSpot(Vector3 candidate, float footprint, out Vector3 spot, out string reason)
     {
         spot = candidate;
+        reason = "";
 
         // Ground below, and sit on it.
         if (groundMask.value != 0)
         {
             if (!Physics.Raycast(candidate + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 10f,
                                  groundMask, QueryTriggerInteraction.Ignore))
+            {
+                reason = $"nothing on the Ground Mask layers within 10 m below {candidate}";
                 return false;
+            }
 
             spot = hit.point;
         }
@@ -166,7 +185,10 @@ public class InventoryManager : MonoBehaviour
         if (obstacleMask.value != 0 &&
             Physics.CheckSphere(spot + Vector3.up * (clearanceRadius + 0.1f), clearanceRadius,
                                 obstacleMask, QueryTriggerInteraction.Ignore))
+        {
+            reason = $"something on the Obstacle Mask layers is within {clearanceRadius} m";
             return false;
+        }
 
         // Not on top of another station that is still in use (empty ones are invisible and inert).
         foreach (ItemStation s in ItemStation.All)
@@ -174,8 +196,12 @@ public class InventoryManager : MonoBehaviour
             if (s == null || s.stock <= 0) continue;
 
             float min = s.Footprint + footprint;
-            if ((s.transform.position - spot).sqrMagnitude < min * min)
+            float dist = (s.transform.position - spot).magnitude;
+            if (dist < min)
+            {
+                reason = $"too close to station '{s.name}' ({dist:F1} m away, needs {min:F1} m)";
                 return false;
+            }
         }
 
         return true;
