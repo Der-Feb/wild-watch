@@ -11,6 +11,12 @@ public class ItemData : ScriptableObject
     [Tooltip("Multiplies the display model's own scale when it is shown in a station.")]
     public float worldScale = 1f;
 
+    [Tooltip("Moves the display model inside the station (local units). Keep X and Z at 0 so it spins in place; use Y to raise or lower it.")]
+    public Vector3 worldOffset = Vector3.zero;
+
+    [Tooltip("Rotates the display model inside the station (degrees), for example to tilt a gun. The station still spins it around the vertical axis.")]
+    public Vector3 worldRotation = Vector3.zero;
+
     [Header("Role")]
     [Tooltip("Turn OFF for pure supplies that only feed other items (bullets, arrows).")]
     public bool equippable = true;

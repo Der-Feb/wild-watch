@@ -62,6 +62,7 @@ public class StationSpawner : MonoBehaviour
             station = root.AddComponent<ItemStation>();
             station.visual = visual;
             station.labelAnchor = anchor;
+            station.pickRadius = triggerRadius;   // one source for the pick range
         }
 
         station.autoFitLabel = true;   // the label sits just above the model, whatever its size

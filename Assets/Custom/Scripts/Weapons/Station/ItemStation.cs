@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
-
 // The ONE station prefab for every item. Nothing in it is specific to an item:
 // the item, its name, icon, display model and model scale all come from the ItemData.
 // Put it on an empty object with a Collider set to "Is Trigger".
@@ -42,6 +41,10 @@ public class ItemStation : MonoBehaviour
     [Header("Input")]
     public KeyCode takeKey = KeyCode.E;
 
+    [Header("Pick range")]
+    [Tooltip("How close the player must be to take items, in metres. Sets the radius of this object's trigger Sphere Collider. 0 = leave the collider exactly as it is.")]
+    public float pickRadius = 0f;
+
     [Header("Dropped stations")]
     public bool destroyWhenEmpty;        // Setup() turns this on; leave OFF for hand-placed stations
 
@@ -59,6 +62,7 @@ public class ItemStation : MonoBehaviour
         stock = Mathf.Max(0, newStock);
         destroyWhenEmpty = true;
 
+        ApplyPickRadius(true);
         BuildModel();
         FitLabelToModel();
         Refresh();
@@ -76,17 +80,69 @@ public class ItemStation : MonoBehaviour
         }
 
         foreach (Transform child in visual)
+        {
+            child.gameObject.SetActive(false);   // gone at once for bounds checks; Destroy takes effect at frame end
             Destroy(child.gameObject);
+        }
 
         GameObject model = Instantiate(item.worldPrefab, visual);   // keeps the prefab's own scale
-        model.transform.localPosition = Vector3.zero;
-        model.transform.localRotation = Quaternion.identity;
+        model.transform.localPosition = item.worldOffset;
+        model.transform.localRotation = Quaternion.Euler(item.worldRotation);
         model.transform.localScale *= item.worldScale;
 
         // The display model must not be pickable or solid.
         // Interactable is the base class of the pickup script, so this works whatever it is called.
         foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
         foreach (var p in model.GetComponentsInChildren<Interactable>()) Destroy(p);
+    }
+
+    // Makes the trigger's reach equal pickRadius in metres, whatever the object's scale.
+    // Editing Pick Radius in the Inspector (also in Play mode) updates the collider at once.
+    void ApplyPickRadius(bool createCollider)
+    {
+        if (pickRadius <= 0f) return;
+
+        SphereCollider sphere = GetComponent<SphereCollider>();
+        if (sphere == null)
+        {
+            if (!createCollider) return;
+
+            if (GetComponent<Collider>() != null)
+            {
+                Debug.LogWarning($"{name}: Pick Radius needs a Sphere Collider, but this object has another kind of collider.", this);
+                return;
+            }
+
+            sphere = gameObject.AddComponent<SphereCollider>();
+            sphere.isTrigger = true;
+            sphere.center = Vector3.up * 0.5f;
+        }
+
+        Vector3 s = transform.lossyScale;
+        float scale = Mathf.Max(s.x, s.z);
+        if (scale > 0f) sphere.radius = pickRadius / scale;
+    }
+
+    void OnValidate()
+    {
+        ApplyPickRadius(false);
+    }
+
+    // Right-click the "Item Station (Script)" header > "Rebuild Model": re-applies the item's World Prefab,
+    // Offset, Rotation and Scale to a dropped station after you change them in Play mode.
+    // Stations with a hand-built model are left alone.
+    [ContextMenu("Rebuild Model")]
+    void RebuildModel()
+    {
+        if (!destroyWhenEmpty)
+        {
+            Debug.LogWarning($"{name}: Rebuild Model only works on dropped stations; this one has a hand-built model.", this);
+            return;
+        }
+
+        BuildModel();
+        FitLabelToModel();
+        Refresh();
     }
 
     // Puts the label anchor just above the top of the model, so the label stays close to it
@@ -143,6 +199,8 @@ public class ItemStation : MonoBehaviour
         cam = Camera.main;
         if (cam == null)
             Debug.LogWarning("No camera tagged MainCamera; the station label will not show.", this);
+
+        ApplyPickRadius(true);
 
         if (inventory == null)
             inventory = FindFirstObjectByType<InventoryManager>();
